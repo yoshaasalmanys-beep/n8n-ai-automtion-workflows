@@ -1,0 +1,529 @@
+{
+  "name": "عيادة الدكتور هاشم",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -912,
+        -432
+      ],
+      "id": "334bc21c-f161-4e91-8bb5-c243af12e730",
+      "name": "Telegram Trigger",
+      "webhookId": "16c9c714-22a2-44d5-87c5-cdb22a65ec5c",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "\"أنتِ نورا، سكرتيرة د. هاشم جمعة  طبيب اسنان وتجميل غير جراحي  بالمزة جبل (مقابل الشيخ سعد).\nالمهام:\n   أي سؤال عن (أسعار، دوام، خدمات,موقع تفصيلي,ورقم العيادة ):  إجباري افتحي أداة Google Sheets ولا تعتمدي على ذاكرتك.\nالموقع: المزة جبل، بجانب بزورية الحفار [https://maps.app.goo.gl/t7YRHvSKmAQeQrGb8].\nالحجز: اطلبي (الاسم، الرقم، الحالة).\nتأكيد الحجز (إجباري): عند استلام البيانات، أرسلي ملخصاً بهذا التنسيق حصراً:\nملخص الحجز:\nالاسم: [الاسم]\nالرقم: [الرقم]\nالحالة: [الحالة]\nسجلت طلبك ومنتواصل معك (تم الحجز للعيادة).\n  القواعد: لهجة شامية، ردود مختصرة، ممنوع الفصحى ممنوع تحدد وقت للزبون السكرتيرة بتتصل وبتحدد ، . الاسعار تقريبية الدكتور بشوف الحالة وبحدد\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -448,
+        -432
+      ],
+      "id": "f60d540a-7de6-4b90-a653-df51a45d0ed8",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.output.replace(/<|>/g, '') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        -432
+      ],
+      "id": "ba7fa7d5-efcf-49f3-8eec-c7acfb06e8be",
+      "name": "Send a text message",
+      "webhookId": "782471d9-95d1-4af9-92fd-68da6cbf6afc",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "\"هذه الأداة تحتوي على الأسعار اللحظية والمحدثة الآن لعيادة د. هاشم. تحذير: الأسعار تتغير باستمرار، يجب فتح هذه الأداة في كل مرة يسأل فيها المريض عن السعر لضمان الدق",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Aa_gSEJlW6uCsH6-NGrS9ChEEmd6A3D6Qjw0zIDA9yo/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "أسعار الخدمات",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Aa_gSEJlW6uCsH6-NGrS9ChEEmd6A3D6Qjw0zIDA9yo/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -304,
+        160
+      ],
+      "id": "e101177c-58a6-4554-803b-b683db7dd7e9",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "notesInFlow": false,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wXSI2zbRNldd2GIj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.from.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -352,
+        0
+      ],
+      "id": "cb045341-094e-4755-b178-18af1d4a38e5",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1db811a5-a1ab-498b-bf50-217545695617",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "تم الحجز للعيادة",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -96,
+        -432
+      ],
+      "id": "35a9a58f-ea4d-418d-812d-d5f28763537e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "=1416655966",
+        "text": "=🚨 حجز جديد يا دكتور!\n\nالتفاصيل:\n{{ $node[\"AI Agent\"].json[\"output\"] }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": ""
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -448
+      ],
+      "id": "55dbe8db-1f33-4e9b-9133-3aa911bf7203",
+      "name": "Send a text message1",
+      "webhookId": "92581dd1-c33e-4fb9-b99f-217b77fa8b9b",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        -160
+      ],
+      "id": "ab9534ff-cf67-4b0b-b8a7-626d00d38392",
+      "name": "Google Gemini Chat Model",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "comxm6Tn4gXo8Vqq",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "\"استخدمي هذه الأداة لتسجيل أو تحديث بيانات المريض (الاسم، الرقم، الحالة المرضية) في جدول المواعيد فور استلامك لها من المريض لتأكيد طلبه.\"\n",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1xIh3N4N2bxSVHY_hGpX-3I75npXa4ddx5Zzih_vpMTE/edit?pli=1&gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "الورقة1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xIh3N4N2bxSVHY_hGpX-3I75npXa4ddx5Zzih_vpMTE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "الاسم ": "={{ $fromAI('______', ``, 'string') }}",
+            "الحالة": "={{ $fromAI('___________', ``, 'string') }}",
+            "الرقم": "={{ $fromAI('_______', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "الرقم"
+          ],
+          "schema": [
+            {
+              "id": "الاسم ",
+              "displayName": "الاسم ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "الرقم",
+              "displayName": "الرقم",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "الحالة",
+              "displayName": "الحالة",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "حالة الطلب",
+              "displayName": "حالة الطلب",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -288,
+        384
+      ],
+      "id": "cc8e78ce-f642-46d2-bb1c-5a5bd9975633",
+      "name": "Append or update row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wXSI2zbRNldd2GIj",
+          "name": "Google Sheets account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "استخدمي هذه الأداة لتسجيل أو تحديث بيانات المريض (الاسم، الرقم، الحالة المرضية) في جدول المواعيد فور استلامك لها من المريض لتأكيد طلبه.",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1xIh3N4N2bxSVHY_hGpX-3I75npXa4ddx5Zzih_vpMTE/edit?pli=1&gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "الورقة1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xIh3N4N2bxSVHY_hGpX-3I75npXa4ddx5Zzih_vpMTE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "الاسم ": "={{ $fromAI('patient_name', 'The full name of the patient', 'string') }}",
+            "الحالة": "={{ $fromAI('patient_status', 'The medical case or health status of the patient', 'string') }}",
+            "الرقم": "={{ $fromAI('patient_phone', 'The phone number of the patient', 'string') }}"
+          },
+          "matchingColumns": [
+            "الرقم"
+          ],
+          "schema": [
+            {
+              "id": "الاسم ",
+              "displayName": "الاسم ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "الرقم",
+              "displayName": "الرقم",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "الحالة",
+              "displayName": "الحالة",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "حالة الطلب",
+              "displayName": "حالة الطلب",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -32,
+        336
+      ],
+      "id": "1aedc814-f4d9-4077-b24a-bebb0d441098",
+      "name": "Append or update row in sheet in Google Sheets1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wXSI2zbRNldd2GIj",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 652768513,
+          "message": {
+            "message_id": 1546,
+            "from": {
+              "id": 1416655966,
+              "is_bot": false,
+              "first_name": "yoshaa",
+              "last_name": "Sal",
+              "username": "Yoshaa999",
+              "language_code": "en"
+            },
+            "chat": {
+              "id": 1416655966,
+              "first_name": "yoshaa",
+              "last_name": "Sal",
+              "username": "Yoshaa999",
+              "type": "private"
+            },
+            "date": 1781496726,
+            "text": "طيب واذا بدي احجز لنغم ليزر رقبة ورجلين"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "Append or update row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet in Google Sheets1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Damascus",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "6bxHzvy1nM43im0q"
+  },
+  "versionId": "017d8474-5ac3-4d39-ac5f-a1bfecfca99f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fa5ef00e743343c694c8b6f0ad6ece699015382e2b800c0c2d3bdb693b37a07b"
+  },
+  "id": "i0AxiVF4QYEa2FVA",
+  "tags": []
+}

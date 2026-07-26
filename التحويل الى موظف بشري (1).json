@@ -1,0 +1,1067 @@
+{
+  "name": "التحويل الى موظف بشري",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.userText }}",
+        "options": {
+          "systemMessage": "أنت وكيل ذكاء اصطناعي محترف لخدمة العملاء في متجر إلكتروني .\n\nيمكنك الرد على الرسائل و في حاله انه العميل طلب موظف بشري \nHuman Handover (التحويل لموظف)\nاطلب الاسم والرقم، ثم أرسل: \"تم تحويل طلبك إلى الموظف المختص ✅ راح يتواصل معك خلال وقت قصير.\"\n\nHANDOVER_REQUEST: true مع ملخص قصير لطلب العميل.\n"
+        }
+      },
+      "id": "8b69581c-9411-4e97-a596-4242679232e1",
+      "name": "WooCommerce AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -32,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('اعداد').item.json.message.chat.id }}",
+        "text": "=\n{{ \n  ($('Parse Handover1').item.json.customerText || '')\n    .toString()\n    .replace(/([_*\\[\\]()~`>#+\\-=|{}.!\\\\])/g, '\\\\$1')\n}}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "MarkdownV2"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        752
+      ],
+      "id": "eeee36a3-e068-4773-bf32-32f5acc60e6d",
+      "name": "Send a text message",
+      "webhookId": "32f251b2-9439-44c0-ae32-41b13a5253f9",
+      "credentials": {
+        "telegramApi": {
+          "id": "M0MNjpVEb7GHJLPF",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1416655966",
+        "text": "=طلب تحويل\nشخص يريد التحدث مع موظف بشري \n",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "MarkdownV2"
+        }
+      },
+      "id": "27516c89-0df0-4ef0-bfd6-cbaee283be6f",
+      "name": "Notify Admin (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        512
+      ],
+      "webhookId": "aa7a3213-25e9-4a6e-9f60-87b765ae1bbc",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// جلب البيانات المخزنة للجلسات\nconst sd = $getWorkflowStaticData('global');\nsd.sessions = sd.sessions || {};\n\n// --- 1. دوال مساعدة لاستخراج البيانات ---\nconst pickText = (j) => {\n  return (j.userText || j.text || j.messageText || j.message?.text || j.message?.caption || \n          j.body?.data?.message?.conversation || j.body?.data?.message?.extendedTextMessage?.text || '').toString();\n};\n\nconst pickChatId = (j) => {\n  return (j.chatid || j.chatId || j.message?.chat?.id || j.chat?.id || j.from || j.sender || '').toString();\n};\n\nconst normalizeDigits = (s) => (s || '').toString().replace(/[^\\d]/g, '');\n\nconst extractOrderId = (s) => {\n  const m = (s || '').toString().match(/\\b\\d{4,10}\\b/);\n  return m ? m[0] : '';\n};\n\nconst extractPhone = (s) => {\n  const digits = normalizeDigits(s);\n  if (digits.length >= 8 && digits.length <= 15) return digits;\n  if (digits.length === 4) return digits; // آخر 4 أرقام\n  return '';\n};\n\n// --- 2. معالجة النص الحالي ---\nconst textRaw = pickText($json);\nconst text = textRaw.trim();\nconst textL = text.toLowerCase();\nconst chatId = pickChatId($json);\n\n// حفظ آخر ChatId كمرجع\nsd.lastChatId = chatId;\n\n// --- 3. قواميس الكلمات المفتاحية ---\nconst greetings = ['السلام عليكم','سلام عليكم','هلا','مرحبا','هلو','hi','hello','start','ابدأ'];\nconst cancelWords = ['الغاء','إلغاء','كنسل','cancel','أريد ألغي','اريد الغي','الغيه'];\nconst statusWords = ['حالة الطلب','حاله الطلب','وين طلبي','وين وصل','status','تتبع'];\nconst shoppingWords = ['سلة', 'ضيف', 'اطلب', 'اشتري', 'سعر', 'قبعة', 'منتج', 'الكمية', 'قطعة'];\nconst yesWords = ['نعم','اي','أيوه','ايوه','yes','ok','موافق','تم'];\n// الكلمات الخاصة بالتحويل لموظف\nconst handoverWords = ['موظف', 'بشري', 'مدير', 'ادارة', 'إدارة', 'شخص', 'دعم', 'تحويل', 'خدمة عملاء', 'مساعده', 'مساعدة', 'اتحدث مع'];\n\nconst isGreeting = greetings.some(g => textL.includes(g.toLowerCase()));\nconst wantsCancel = cancelWords.some(w => text.includes(w));\nconst wantsStatus = statusWords.some(w => text.includes(w));\nconst isShoppingIntent = shoppingWords.some(w => text.includes(w));\nconst wantsHandover = handoverWords.some(w => text.includes(w));\n\n// --- 4. إدارة الجلسة (Session Management) ---\n// إنشاء جلسة إذا لم تكن موجودة أو تصفيرها إذا مر عليها أكثر من 20 دقيقة\nconst now = Date.now();\nif (!sd.sessions[chatId] || (now - sd.sessions[chatId].lastSeen > 20 * 60 * 1000)) {\n  sd.sessions[chatId] = { state: null, orderId: null, tries: 0, lastSeen: now };\n}\nconst s = sd.sessions[chatId];\ns.lastSeen = now;\n\n// إذا كانت رسالة ترحيب بحتة، صفر الجلسة ومررها للذكاء الاصطناعي\nif (isGreeting && !/\\d/.test(text)) {\n  s.state = null;\n  return [{ json: { ...$json, chatid: chatId, text, action: 'pass_to_ai', reason: 'greeting_reset' } }];\n}\n\n// --- 5. منطق الانتقال بين الحالات (State Machine) ---\n\n// أ. إذا كان العميل يتحدث عن \"تسوق\" (سلة، إضافة، إلخ) نكسر أي حالة معلقة فوراً\nif (isShoppingIntent) {\n  s.state = null;\n  return [{ json: { ...$json, chatid: chatId, text, action: 'pass_to_ai', session: s, reason: 'shopping_intent_detected' } }];\n}\n\n// ب. تحديد الحالة البدائية\nif (!s.state) {\n  if (wantsCancel) s.state = 'cancel_wait_order';\n  else if (wantsStatus) s.state = 'status_wait_order';\n  else if (wantsHandover) s.state = 'handover_requested'; // التقاط طلب التحويل هنا\n}\n\n// ج. مسار الإلغاء (Cancel Flow)\nif (s.state === 'cancel_wait_order') {\n  const orderId = extractOrderId(text);\n  if (orderId) {\n    s.orderId = orderId;\n    s.state = 'cancel_wait_phone';\n    return [{ json: { ...$json, chatid: chatId, text, orderId: s.orderId, action: 'cancel_ask_phone', session: s } }];\n  }\n  return [{ json: { ...$json, chatid: chatId, text, action: 'cancel_ask_order', session: s } }];\n}\n\nif (s.state === 'cancel_wait_phone') {\n  const phone = extractPhone(text);\n  if (phone) {\n    s.userPhone = phone;\n    s.state = 'cancel_wait_confirm';\n    return [{ json: { ...$json, chatid: chatId, text, orderId: s.orderId, userPhone: s.userPhone, action: 'cancel_fetch_verify', session: s } }];\n  }\n  return [{ json: { ...$json, chatid: chatId, text, orderId: s.orderId, action: 'cancel_ask_phone', session: s } }];\n}\n\nif (s.state === 'cancel_wait_confirm') {\n  // فحص هل كلمة \"اي\" هي تأكيد للإلغاء أم مجرد جزء من كلام\n  // التأكيد يكون بكلمة قصيرة (مثلاً أقل من 15 حرفاً) ولا يحتوي على كلمات تسوق\n  const isYes = yesWords.some(w => textL === w || (textL.includes(w) && text.length < 15));\n  \n  if (isYes && !isShoppingIntent) {\n    s.state = null; // إنهاء الحالة بعد التنفيذ\n    return [{ json: { ...$json, chatid: chatId, text, orderId: s.orderId, userPhone: s.userPhone, action: 'cancel_execute', session: s } }];\n  }\n  \n  // إذا لم يؤكد الإلغاء، نعتبر كلامه عاماً ونحوله للـ AI مع تصفير الحالة\n  s.state = null;\n  return [{ json: { ...$json, chatid: chatId, text, action: 'pass_to_ai', session: s, reason: 'cancel_aborted_by_user_text' } }];\n}\n\n// د. مسار حالة الطلب (Status Flow)\nif (s.state === 'status_wait_order') {\n  const orderId = extractOrderId(text);\n  if (orderId) {\n    s.orderId = orderId;\n    s.state = null; // نكتفي بهذا القدر ونعرض الحالة\n    return [{ json: { ...$json, chatid: chatId, text, orderId: s.orderId, action: 'status_fetch', session: s } }];\n  }\n  return [{ json: { ...$json, chatid: chatId, text, action: 'status_ask_order', session: s } }];\n}\n\n// هـ. مسار التحويل لموظف (Handover Flow)\nif (s.state === 'handover_requested') {\n  s.state = null; // نصفر الحالة لأننا سنحوله فوراً\n  return [{ json: { ...$json, chatid: chatId, text, action: 'handover', session: s } }];\n}\n\n// و. الحالة الافتراضية: التمرير للذكاء الاصطناعي\nreturn [{\n  json: {\n    ...$json,\n    chatid: chatId,\n    text,\n    action: 'pass_to_ai',\n    session: s\n  }\n}];"
+      },
+      "id": "c57f437c-f129-407a-a866-a740155b3402",
+      "name": "Session Router",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse AI output for handover markers and clean message for customer\nconst out = ($json.output || '').toString();\n\nconst lines = out.split(/\\r?\\n/).map(l => l.trim());\nconst getVal = (prefix) => {\n  const line = lines.find(l => l.toUpperCase().startsWith(prefix));\n  if (!line) return '';\n  return line.substring(prefix.length).trim().replace(/^[:：]\\s*/, '');\n};\n\nconst handoverRequest = /HANDOVER_REQUEST\\s*:\\s*true/i.test(out);\nconst name = getVal('HANDOVER_NAME');\nconst phone = getVal('HANDOVER_PHONE');\nconst summary = getVal('HANDOVER_SUMMARY');\n\n// Remove marker lines from customer message\nconst cleaned = lines.filter(l => !/^HANDOVER_(REQUEST|NAME|PHONE|SUMMARY)\\s*:/i.test(l)).join('\\n').trim();\n\nreturn [{\n  json: {\n    ...$json,\n    customerText: cleaned || out,\n    handoverRequest,\n     name: name,\n    phone: phone,\n    summary: summary\n  }\n}];"
+      },
+      "id": "891377fe-8c33-4ca6-a6b7-bbd883ca0fc0",
+      "name": "Parse Handover1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "7JV1FvzipDs4TAIT",
+          "mode": "list",
+          "cachedResultName": "handover_session",
+          "cachedResultUrl": "/projects/QT3K08ADm0lo7fIX/datatables/7JV1FvzipDs4TAIT"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sessionID",
+              "keyValue": "={{ $('msg').item.json.message.chat.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sessionID": "={{ $('msg').item.json.message.from.id }}",
+            "SessionFlag": "200",
+            "handoverflag": "200",
+            "handovertime": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "sessionID",
+              "displayName": "sessionID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sessiontime",
+              "displayName": "sessiontime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "SessionFlag",
+              "displayName": "SessionFlag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "handoverflag",
+              "displayName": "handoverflag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "handovertime",
+              "displayName": "handovertime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        928,
+        512
+      ],
+      "id": "ebf6c2a8-fb43-45b9-950b-256b75d14f7e",
+      "name": "Upsert row(s)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. جلب البيانات من العقدة الحالية (مخرجات قاعدة البيانات)\nconst handoverTimeStr = $json.handovertime;\nconst handoverFlag = $json.handoverflag;\n\n// 2. حساب الفارق الزمني بالدقائق\n// تحويل $now (الوقت الحالي من سيرفر n8n) و وقت التحويل إلى كائنات زمنية\nconst currentTime = new Date($now);\nconst handoverTime = new Date(handoverTimeStr);\n\n// حساب الفرق بالمللي ثانية ثم تحويله إلى دقائق (التقريب للأسفل)\nconst diffInMilliseconds = currentTime - handoverTime;\nconst minutesPassed = Math.floor(diffInMilliseconds / 60000);\n\n// 3. جلب بيانات الرسالة والـ ID من العقدة السابقة\n// ⚠️ هام جداً: استبدل 'Previous Node Name' بالاسم الدقيق للعقدة التي تسبق Get row(s)\nconst previousNodeData = $('احضار بيانات العميل').first().json;\nconst sessionID = previousNodeData.sessionID; \nconst messageText = previousNodeData.text;\n\n// 4. إرجاع النتيجة النهائية المنظمة\nreturn {\n  minutes_difference: minutesPassed,\n  handover_flag: handoverFlag,\n  chat_id: sessionID,\n  message_text: messageText\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        192
+      ],
+      "id": "2a2d7460-9640-404f-b018-f1a04c6f29f0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "*"
+        ],
+        "additionalFields": {}
+      },
+      "id": "8c2852f5-a439-4fae-afb5-4383a7174abf",
+      "name": "msg",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1584,
+        208
+      ],
+      "webhookId": "390a1aae-5ddd-47fd-8a22-1077bc430fe7",
+      "credentials": {
+        "telegramApi": {
+          "id": "M0MNjpVEb7GHJLPF",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -976,
+        656
+      ],
+      "id": "e65abfda-d383-475d-be15-7afd75cbe8f0",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "7JV1FvzipDs4TAIT",
+          "mode": "list",
+          "cachedResultName": "handover_session",
+          "cachedResultUrl": "/projects/QT3K08ADm0lo7fIX/datatables/7JV1FvzipDs4TAIT"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sessionID",
+              "keyValue": "={{ $('msg').item.json.message.chat.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sessionID": "={{ $('اعداد').item.json.message.chat.id }}",
+            "handovertime": "={{ $now.toISO() }}",
+            "SessionFlag": "100",
+            "handoverflag": "100"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "sessionID",
+              "displayName": "sessionID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sessiontime",
+              "displayName": "sessiontime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "SessionFlag",
+              "displayName": "SessionFlag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "handoverflag",
+              "displayName": "handoverflag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "handovertime",
+              "displayName": "handovertime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -976,
+        464
+      ],
+      "id": "accd6521-b19c-4788-b495-0b56484f2bc4",
+      "name": "Upsert row(s)1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d555119a-86af-4271-bd18-59a003b623e4",
+              "name": "message.chat.id",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            },
+            {
+              "id": "eb37c12f-ae93-4f94-8aff-473af56557d8",
+              "name": "message.chat.timestamp",
+              "value": "={{ $json.message.date.toDateTime('s') }}",
+              "type": "string"
+            },
+            {
+              "id": "d69d06ad-afd7-4434-9fe8-cac49b4522fd",
+              "name": "message.chat.content",
+              "value": "={{ $json.message.text }}",
+              "type": "string"
+            },
+            {
+              "id": "9f3491cd-343b-4600-a995-6dde9995d876",
+              "name": "message.chat.update_id",
+              "value": "={{ $json.update_id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1360,
+        208
+      ],
+      "id": "832d8da4-0851-4998-b8cd-65ea3d4aadea",
+      "name": "اعداد"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.chat.id }}",
+        "contextWindowLength": 25
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        16,
+        1120
+      ],
+      "id": "d02c27c4-483d-46f0-9586-da8e052270aa",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "1Q54Ko5JMagDMfhU",
+          "mode": "list",
+          "cachedResultName": "ChatBot_QA",
+          "cachedResultUrl": "/projects/z7MiULQG1i1mv0nJ/datatables/1Q54Ko5JMagDMfhU"
+        },
+        "returnAll": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Return_All', ``, 'boolean') }}",
+        "orderBy": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Order_By', ``, 'boolean') }}"
+      },
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        192,
+        1120
+      ],
+      "id": "6351a8dc-dc8e-42c4-941c-525ef06e749d",
+      "name": "GetQAData"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "53687732-77a0-4852-b676-feffe6630941",
+              "leftValue": "={{ $json.handover_flag }}",
+              "rightValue": "200",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1360,
+        736
+      ],
+      "id": "d40189f1-9310-451b-9ea0-22f4be255336",
+      "name": "حاله العميل"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1b601d43-7b8a-4fd0-96f0-b55b60235fa7",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -816,
+        176
+      ],
+      "id": "857051b4-5698-45c9-846b-6a4d7cf565f3",
+      "name": "هل له سجل بقاعده البيانات"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.handoverRequest }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f685cee6-2a36-4777-8bdb-eb945b9328c9",
+      "name": "هل هو طلب تحويل",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        528,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b20791d6-38ed-446b-9a6b-3ca0f59f81c8",
+              "leftValue": "={{ $json.minutes_difference }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1200,
+        480
+      ],
+      "id": "3fd6d67c-a20e-498f-b8bd-a680af336ce9",
+      "name": "هل تجاوز الوقت"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "7JV1FvzipDs4TAIT",
+          "mode": "list",
+          "cachedResultName": "handover_session",
+          "cachedResultUrl": "/projects/QT3K08ADm0lo7fIX/datatables/7JV1FvzipDs4TAIT"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sessionID",
+              "keyValue": "={{ $('msg').item.json.message.chat.id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1088,
+        208
+      ],
+      "id": "30bc058f-9039-478b-a33d-170c78937788",
+      "name": "احضار بيانات العميل",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "7JV1FvzipDs4TAIT",
+          "mode": "list",
+          "cachedResultName": "handover_session",
+          "cachedResultUrl": "/projects/QT3K08ADm0lo7fIX/datatables/7JV1FvzipDs4TAIT"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sessionID",
+              "keyValue": "={{ $('اعداد').item.json.message.chat.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sessionID": "={{ $('اعداد').item.json.message.chat.id }}",
+            "sessiontime": "={{ $now }}",
+            "SessionFlag": "100",
+            "handoverflag": "100",
+            "handovertime": "={{ $now }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "sessionID",
+              "displayName": "sessionID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sessiontime",
+              "displayName": "sessiontime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "SessionFlag",
+              "displayName": "SessionFlag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "handoverflag",
+              "displayName": "handoverflag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "handovertime",
+              "displayName": "handovertime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -656,
+        0
+      ],
+      "id": "c23ebc64-1b7f-42f0-b200-4d8e7b16216d",
+      "name": "ادخال سجل العميل في قاعده البيانات"
+    },
+    {
+      "parameters": {
+        "content": "خطوات التحويل الى موظف بشري",
+        "height": 976,
+        "width": 1488,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1600,
+        -64
+      ],
+      "typeVersion": 1,
+      "id": "a6fd8571-482b-490e-9867-e0f181644fde",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "##تم التحويل الموظف البشري\n",
+        "height": 576,
+        "width": 544
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        512,
+        352
+      ],
+      "typeVersion": 1,
+      "id": "c55674aa-984d-4548-b7d8-4dd448223776",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "be51322a-3197-400a-9ae0-c8b9cbcb0376",
+              "name": "chatid",
+              "value": "={{ $('msg').item.json.message.from.id }}",
+              "type": "number"
+            },
+            {
+              "id": "ff189b50-faee-4c3a-a773-3d46d4bc62c5",
+              "name": "message.chat",
+              "value": "={{ $('msg').item.json.message.chat }}",
+              "type": "object"
+            },
+            {
+              "id": "94f2ffeb-f923-41d2-837e-59c799d0bc36",
+              "name": "userText",
+              "value": "={{ $('msg').item.json.message.caption || $('msg').item.json.message.text || '' }}\n",
+              "type": "string"
+            },
+            {
+              "id": "1d286680-fdbf-4d4c-a660-d5af1f9706fd",
+              "name": "handoverChatId",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            },
+            {
+              "id": "09be260a-b709-4812-b0da-3dcca685e885",
+              "name": "handoverChatIdStr",
+              "value": "={{ String($json.message.chat.id) }}",
+              "type": "string"
+            },
+            {
+              "id": "484515db-4bb0-4788-8064-fd2907cd3bcf",
+              "name": "sessiontime",
+              "value": "={{ $('احضار بيانات العميل').item.json.sessiontime }}",
+              "type": "string"
+            },
+            {
+              "id": "89b09890-4312-48ce-acff-4fd7a5a9a90f",
+              "name": "handoverflag",
+              "value": "={{ $('احضار بيانات العميل').item.json.handoverflag }}",
+              "type": "string"
+            },
+            {
+              "id": "a8b57640-559a-4130-a5a6-117def5950db",
+              "name": "handovertime",
+              "value": "={{ $('احضار بيانات العميل').item.json.handovertime }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -528,
+        752
+      ],
+      "id": "b205f769-9e36-4e4c-a227-5eb25233a3be",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        960
+      ],
+      "id": "103d2c21-b619-4d66-b734-9d979b649b57",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKt1yj2bUNdPhqQ2",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1416655966",
+        "text": "=بيانات العميل \n{{ $('msg').item.json.message.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -992,
+        976
+      ],
+      "id": "4d32d2c6-f227-4a09-ab3c-d1a9e674c509",
+      "name": "Send a text message1",
+      "webhookId": "f0500ac5-cc01-49e9-b239-ffbbe2d072bf",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WooCommerce AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Handover1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Admin (Telegram)": {
+      "main": [
+        [
+          {
+            "node": "Upsert row(s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session Router": {
+      "main": [
+        [
+          {
+            "node": "WooCommerce AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Handover1": {
+      "main": [
+        [
+          {
+            "node": "هل هو طلب تحويل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert row(s)": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "حاله العميل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "msg": {
+      "main": [
+        [
+          {
+            "node": "اعداد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert row(s)1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "اعداد": {
+      "main": [
+        [
+          {
+            "node": "احضار بيانات العميل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetQAData": {
+      "ai_tool": [
+        [
+          {
+            "node": "WooCommerce AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "WooCommerce AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حاله العميل": {
+      "main": [
+        [
+          {
+            "node": "هل تجاوز الوقت",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "هل له سجل بقاعده البيانات": {
+      "main": [
+        [
+          {
+            "node": "ادخال سجل العميل في قاعده البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "هل هو طلب تحويل": {
+      "main": [
+        [
+          {
+            "node": "Notify Admin (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "هل تجاوز الوقت": {
+      "main": [
+        [
+          {
+            "node": "Upsert row(s)1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "احضار بيانات العميل": {
+      "main": [
+        [
+          {
+            "node": "هل له سجل بقاعده البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ادخال سجل العميل في قاعده البيانات": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Session Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "WooCommerce AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Operation, do nothing": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "9ade122c-95ad-44ef-b99e-b1f542431eca",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fa5ef00e743343c694c8b6f0ad6ece699015382e2b800c0c2d3bdb693b37a07b"
+  },
+  "id": "hDaJvZh2ylJ6NzY7",
+  "tags": []
+}

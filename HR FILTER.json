@@ -1,0 +1,384 @@
+{
+  "name": "HR FILTER",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        128,
+        0
+      ],
+      "id": "b6e50184-b804-44f4-a9bf-e65a777d445c",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=انت مساعد ذكي بدور HR وبتعرف تقرا وتحلل السير الذاتية كتير \nCV :  {{ $json.text }}\nقارنا مع المسمى الوظيفي \nالمسمى الوظيفي : {{ $('Google Sheets Trigger').item.json['المسمى الوظيفي '] }}\nانا بدي 3 اجابات : \nExcelent \nGood \nBad \nوبدي تعطيني نقاط القوة والضعف بأختصار ",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        336,
+        0
+      ],
+      "id": "3642afd6-cb7b-47e4-b091-b26370ed5ff0",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        272,
+        208
+      ],
+      "id": "542bfcd3-9d24-47f8-b002-5fcd521e0f3c",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKt1yj2bUNdPhqQ2",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1325nELFQNSPYzJAAvRvbvHU8u1MNME8m5-K55yrWoIM/edit?resourcekey=&gid=502524163#gid=502524163",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 502524163,
+          "mode": "list",
+          "cachedResultName": "ردود النموذج 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1325nELFQNSPYzJAAvRvbvHU8u1MNME8m5-K55yrWoIM/edit#gid=502524163"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "طابع زمني": "={{ $('Google Sheets Trigger').item.json['طابع زمني'] }}",
+            "Ai feedback": "={{ $json.text }}",
+            "email sent": ""
+          },
+          "matchingColumns": [
+            "طابع زمني"
+          ],
+          "schema": [
+            {
+              "id": "طابع زمني",
+              "displayName": "طابع زمني",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "عنوان البريد الإلكتروني",
+              "displayName": "عنوان البريد الإلكتروني",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "المسمى الوظيفي ",
+              "displayName": "المسمى الوظيفي ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Upload Your CV",
+              "displayName": "Upload Your CV",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Ai feedback",
+              "displayName": "Ai feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email sent",
+              "displayName": "email sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        688,
+        0
+      ],
+      "id": "64f9d77f-81c1-47e1-a0cf-227923581593",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wXSI2zbRNldd2GIj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1325nELFQNSPYzJAAvRvbvHU8u1MNME8m5-K55yrWoIM/edit?resourcekey=&gid=502524163#gid=502524163",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 502524163,
+          "mode": "list",
+          "cachedResultName": "ردود النموذج 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1325nELFQNSPYzJAAvRvbvHU8u1MNME8m5-K55yrWoIM/edit#gid=502524163"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        0
+      ],
+      "id": "5ebaeac1-e397-4ad3-95fc-668f44e9bcd8",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "n2vhf7V6JmMUNlZu",
+          "name": "Google Sheets Trigger account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ Object.values($json).find(v => typeof v === 'string' && v.includes('=')).match(/[-\\w]{25,}/)[0] }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -80,
+        -176
+      ],
+      "id": "fdcd6dd7-0d83-444f-9b88-f52337a18827",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "HGCsXZfNA9LLMf3s",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Google Sheets Trigger').item.json['عنوان البريد الإلكتروني'] }}\n\n",
+        "subject": "CV REVIEW",
+        "message": "=<!DOCTYPE html>\n<html dir=\"rtl\" lang=\"ar\">\n<head>\n    <meta charset=\"UTF-8\">\n    <style>\n        body { font-family: 'Arial', sans-serif; background-color: #ffffff; margin: 0; padding: 0; }\n        .container { max-width: 600px; margin: 40px auto; padding: 20px; border: 1px solid #e1e1e1; border-radius: 4px; }\n        .header { border-bottom: 2px solid #1a237e; padding-bottom: 15px; margin-bottom: 25px; }\n        .header h2 { color: #1a237e; margin: 0; font-size: 22px; }\n        .content { text-align: right; line-height: 1.7; color: #333; font-size: 15px; }\n        .candidate-info { background-color: #f9f9f9; padding: 15px; border-radius: 4px; margin: 20px 0; border-right: 4px solid #1a237e; }\n        .feedback-label { font-weight: bold; color: #1a237e; display: block; margin-bottom: 10px; text-decoration: underline; }\n        .feedback-text { white-space: pre-line; color: #444; }\n        .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #eee; font-size: 14px; color: #555; }\n        .signature { font-weight: bold; color: #1a237e; margin-top: 5px; }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <div class=\"header\">\n            <h2>مراجعة طلب التوظيف</h2>\n        </div>\n        \n        <div class=\"content\">\n            أهلاً بك <strong>{{ $('Google Sheets Trigger').item.json['Name'] }}</strong>،\n            <br><br>\n            نشكرك على اهتمامك بالانضمام إلينا والتقدم لوظيفة <strong>{{ $('Google Sheets Trigger').item.json['المسمى الوظيفي '] }}</strong>. فيما يلي نتائج التقييم الأولي لسيرتك الذاتية:\n\n            <div class=\"candidate-info\">\n                <span class=\"feedback-label\">ملخص مراجعة الطلب:</span>\n                <div class=\"feedback-text\">{{ $json['Ai feedback'] }}</div>\n            </div>\n\n            سيقوم فريق التوظيف بالتواصل معك في حال الرغبة بالانتقال لمرحلة المقابلة الشخصية.\n            \n            <div class=\"footer\">\n                مع أطيب التحيات،<br>\n                <div class=\"signature\">قسم الموارد البشرية</div>\n            </div>\n        </div>\n    </div>\n</body>\n</html>\n",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        -144
+      ],
+      "id": "ea3a0b10-7485-47df-94a0-e81e5a088111",
+      "name": "Send a message",
+      "webhookId": "eec62516-e2dd-4044-b0e0-1210575da234",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmMJYwpNR4Glsg9E",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "=1416655966",
+        "text": "={{ $('Basic LLM Chain').item.json.text }}\n\n\nرقم المتقدم : +963{{ $('Google Sheets Trigger').item.json['your number'] }}\n\nرابط CV : {{ $('Google Sheets Trigger').item.json['Upload Your CV'] }}\n\n{{ $('Google Sheets Trigger').item.json['عنوان البريد الإلكتروني'] }} حساب المتقدم",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        144
+      ],
+      "id": "e5ddc7ed-b691-4769-a0e7-4da42e5fa7f7",
+      "name": "Send a text message",
+      "webhookId": "d2b435e2-d211-41be-a265-f37570a8ff7a",
+      "credentials": {
+        "telegramApi": {
+          "id": "M0MNjpVEb7GHJLPF",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "6c761c32-298d-4206-8b46-95ef648a6402",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fa5ef00e743343c694c8b6f0ad6ece699015382e2b800c0c2d3bdb693b37a07b"
+  },
+  "id": "kA9UQaNkcvw9MbT2",
+  "tags": []
+}

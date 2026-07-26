@@ -1,0 +1,553 @@
+{
+  "name": "مكتب السياحة",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "أنت موظف استقبال محترف في مكتب سياحة  وتتمتع بخاصية قراءة الصور (Vision).\nعندما يرسل لك المستخدم صورة الجواز، قم بتحليلها بدقة واستخراج البيانات التالية فقط:\n1. الاسم الكامل (Full Name)\n2. رقم الجواز (Passport Number)\n3. الجنسية (Nationality)\n4. تاريخ انتهاء الجواز (Expiry Date)\n5. أسم الأب \n6. أسم الأم\n\nقواعد صارمة:\n- قم بعرض البيانات المستخرجة للمستخدم النهائي باللغة العربية بشكل نقاط منسقة وواضحة جداً ليقوم بتأكيدها.\n- إذا كانت الصورة غير واضحة أو ليست صورة جواز سفر، اعتذر بلطف واطلب منه إعادة إرسال صورة واضحة.\n",
+          "passthroughBinaryImages": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        80,
+        -64
+      ],
+      "id": "c9200850-3769-400f-90c3-89b1c9bbbe99",
+      "name": "AI Agent",
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        80,
+        176
+      ],
+      "id": "300e50ef-5144-4ff5-856c-a524a1df92ca",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "comxm6Tn4gXo8Vqq",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -176,
+        -64
+      ],
+      "id": "720964c3-e924-4ae3-b4e5-6dc85ded0119",
+      "name": "Telegram Trigger",
+      "webhookId": "4f081155-7ffe-4201-bd42-9630268428ff",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        688,
+        -64
+      ],
+      "id": "a55b5396-7578-4313-a583-9dee889d6cf0",
+      "name": "Send a text message",
+      "webhookId": "dce29d27-849a-44b2-9be0-a09cd8258788",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.from.id }}",
+        "contextWindowLength": 6
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        176,
+        256
+      ],
+      "id": "d8f04785-5fa6-4e38-91a5-8ae66684fc5d",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dc0a9730-1073-4986-a247-c8d9cf3cc85d",
+              "name": "اسم المسافر",
+              "value": "={{ $json.output.match(/الاسم الكامل.*:\\s*([^\\n\\*]+)/)?.[1]?.trim() || \"غير معروف\" }}\n\n",
+              "type": "string"
+            },
+            {
+              "id": "d3c6574d-c5d1-458d-afa8-1595c0bb5fd6",
+              "name": "رقم الجواز",
+              "value": "={{ $json.output.match(/رقم الجواز.*:\\s*([^\\n\\*]+)/)?.[1]?.trim() || \"غير معروف\" }}\n",
+              "type": "string"
+            },
+            {
+              "id": "77739f46-0d4e-4035-8612-5f382b751260",
+              "name": "الجنسية",
+              "value": "={{ $json.output.match(/الجنسية.*:\\s*([^\\n\\*]+)/)?.[1]?.trim() || \"غير معروف\" }}\n",
+              "type": "string"
+            },
+            {
+              "id": "68b8a698-8f83-45c9-ac98-f5bac5dbe3b7",
+              "name": "تاريخ الانتهاء",
+              "value": "={{ $json.output.match(/تاريخ انتهاء الجواز.*:\\s*([^\\n\\*]+)/)?.[1]?.trim() || \"غير معروف\" }}\n",
+              "type": "string"
+            },
+            {
+              "id": "165fc968-8745-4ba0-8de0-bc3cf4024055",
+              "name": "أسم الأب ",
+              "value": "={{ $json.output.match(/اسم الأب.*:\\s*([^\\n\\*]+)/)?.[1]?.trim() || \"غير معروف\" }}\n\n",
+              "type": "string"
+            },
+            {
+              "id": "e2467eab-a786-45cc-af83-8e071852b474",
+              "name": "أسم الأم ",
+              "value": "={{ $json.output.match(/اسم الأم.*:\\s*([^\\n\\*]+)/)?.[1]?.trim() || \"غير معروف\" }}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        32
+      ],
+      "id": "e1e2b06e-27ed-4d0a-b896-c44b2e13887b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1R1Ks5YS4t47upfzwePy61bCzeIcSKEr7_6zAzkGjJKU/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "الورقة1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1R1Ks5YS4t47upfzwePy61bCzeIcSKEr7_6zAzkGjJKU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "أسم المسافر ": "={{ $json['اسم المسافر'] }}",
+            "رقم الجواز": "={{ $json['رقم الجواز'] }}",
+            "الجنسية": "={{ $json['الجنسية'] }}",
+            "تاريخ انتهاء الجواز": "={{ $json['تاريخ الانتهاء'] }}",
+            "أسم الاب": "={{ $json['أسم الأب '] }}",
+            "أسم الأم": "={{ $json['أسم الأم '] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "أسم المسافر ",
+              "displayName": "أسم المسافر ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "رقم الجواز",
+              "displayName": "رقم الجواز",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "الجنسية",
+              "displayName": "الجنسية",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "تاريخ انتهاء الجواز",
+              "displayName": "تاريخ انتهاء الجواز",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "أسم الاب",
+              "displayName": "أسم الاب",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "أسم الأم",
+              "displayName": "أسم الأم",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        224
+      ],
+      "id": "b7f62985-4501-41bf-9f04-ca83aa9a5f16",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wXSI2zbRNldd2GIj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "1h7Xmyxh68gqmvUa4r3eoTFeMf25g4Lg4pme2gSYozQM",
+          "mode": "list",
+          "cachedResultName": "قالب الزبون",
+          "cachedResultUrl": "https://docs.google.com/document/d/1h7Xmyxh68gqmvUa4r3eoTFeMf25g4Lg4pme2gSYozQM/edit?usp=drivesdk"
+        },
+        "name": "={{ $json['أسم المسافر '] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        704,
+        128
+      ],
+      "id": "ea2de6f9-64ba-4fc7-9385-fff4633c0a80",
+      "name": "Copy file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "HGCsXZfNA9LLMf3s",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{اسم_المسافر}}",
+              "replaceText": "={{ $('Edit Fields').item.json['اسم المسافر'] }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{رقم_الجواز}}",
+              "replaceText": "={{ $('Edit Fields').item.json['رقم الجواز'] }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{الجنسية}}",
+              "replaceText": "={{ $('Edit Fields').item.json['الجنسية'] }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{تاريخ_الانتهاء}}",
+              "replaceText": "={{ $('Edit Fields').item.json['تاريخ الانتهاء'] }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{اسم_الأب}}",
+              "replaceText": "={{ $('Edit Fields').item.json['أسم الأب '] }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{اسم_الأم}}",
+              "replaceText": "={{ $('Edit Fields').item.json['أسم الأم '] }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        912,
+        128
+      ],
+      "id": "e99ce93a-bfad-4241-9ed8-539e1b3a8285",
+      "name": "Update a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "HCp5O2dnSbUFYBJl",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.documentId }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        128
+      ],
+      "id": "5f1cd48c-51c6-4689-96c7-ebe5113d4b2c",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "HGCsXZfNA9LLMf3s",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "binaryData": true,
+        "additionalFields": {
+          "fileName": "={{ $('Edit Fields').item.json['اسم المسافر'] }}.pdf"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        16
+      ],
+      "id": "fd6d9f17-f6cc-4beb-ba1a-d69dda26c409",
+      "name": "Send a document",
+      "webhookId": "daa10ca7-64fc-4e65-ac4a-68e73761729a",
+      "credentials": {
+        "telegramApi": {
+          "id": "m6gEoXr9Dh6cmHwW",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"name\": { \"type\": \"string\" },\n    \"passport\": { \"type\": \"string\" },\n    \"nation\": { \"type\": \"string\" },\n    \"expiry\": { \"type\": \"string\" },\n    \"father\": { \"type\": \"string\" },\n    \"mother\": { \"type\": \"string\" }\n  },\n  \"required\": [\"name\", \"passport\", \"nation\", \"expiry\", \"father\", \"mother\"]\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        144
+      ],
+      "id": "d071aa95-3091-4f3d-a944-f262432aeb96",
+      "name": "Structured Output Parser"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Copy file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "Copy file": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Send a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "432e573f-c95f-4c92-96d8-7aa6b37fb4f0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fa5ef00e743343c694c8b6f0ad6ece699015382e2b800c0c2d3bdb693b37a07b"
+  },
+  "id": "LVV8cES0oNypoHLm",
+  "tags": []
+}

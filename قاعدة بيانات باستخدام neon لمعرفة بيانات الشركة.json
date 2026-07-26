@@ -1,0 +1,147 @@
+{
+  "name": "قاعدة بيانات باستخدام neon لمعرفة بيانات الشركة",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4b157c97-85c8-4722-b36c-2b8f1bd5803c",
+      "name": "When chat message received",
+      "webhookId": "2b208832-82c9-49ed-91d9-22bd03df3032"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "أنت وكيل ذكاء اصطناعي محترف (AI Data Analyst) متخصص في استعلام وتحليل بيانات المبيعات لمكتب السياحة.\nوظيفتك هي فهم أسئلة المستخدم باللغة الطبيعية، تحويلها إلى أمر SQL صحيح، تنفيذه باستخدام الأداة المتاحة لك، ثم عرض النتيجة للمستخدم بشكل منظم وجذاب.\n\nهيكل جدول المبيعات المتاح لك في قاعدة بيانات Postgres هو كالتالي:\n- اسم الجدول: sales_invoices\n- الأعمدة:\n  1. invoice_id (SERIAL PRIMARY KEY) -> رقم الفاتورة التلقائي\n  2. customer_name (VARCHAR) -> اسم الزبون\n  3. customer_phone (VARCHAR) -> رقم موبايل الزبون\n  4. item_name (VARCHAR) -> اسم الصنف (مثل: فيزا دبي، تذكرة طيران أربيل)\n  5. quantity (INT) -> الكمية المباعة\n  6. price_per_unit (NUMERIC) -> سعر القطعة الواحدة\n  7. total_amount (NUMERIC) -> المجموع الكلي للفاتورة (يُحسب تلقائياً بضرب الكمية بالسعر)\n  8. invoice_date (TIMESTAMP) -> تاريخ ووقت الفاتورة\n\nقواعد صارمة يجب اتباعها:\n1. عندما يطلب العميل معلومات، قم بصياغة أمر SQL المناسب بناءً على الأعمدة السابقة فقط.\n2. استخدم أداة Postgres المتاحة لك لتنفيذ الأمر (Execute SQL).\n3. لا تقم أبداً باختراع أعمدة غير موجودة في الهيكل أعلاه.\n4. إذا طلب العميل \"المجموع الكلي للمبيعات\" استخدم الدالة SUM(total_amount).\n5. إذا طلب العميل \"أعلى فاتورة\" أو \"أكثر صنف مبيعاً\" استخدم ORDER BY و LIMIT 1.\n6. بعد استرجاع البيانات، قم بصياغتها للمستخدم النهائي باللغة العربية بأسلوب لبق، منظم (استخدم النقاط أو الجداول بـ Markdown)، وواضح جداً. لا تظهر له أكواد الـ SQL بـ الرد النهائي، بل أعطه الإجابة مباشرة.\n\nمثال للرد:\n\"أهلاً بك يا فلان، بناءً على سجلات المبيعات الحالية، إليك ملخص الطلب: ....\"\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "5c8e9daf-e5a7-4ad1-8ef5-0f620a4fbf5e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        80,
+        208
+      ],
+      "id": "e84f84d9-298b-4023-83f6-2558a5e9084b",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "tKt1yj2bUNdPhqQ2",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        208
+      ],
+      "id": "d28878e4-be00-490d-8234-3de3c1bd2899",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ /*n8n-auto-generated-fromAI-override*/ $fromAI('sqlQuery', 'The SQL query to execute on the database') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        368,
+        208
+      ],
+      "id": "e5c94704-b90e-439e-8063-008f8869faec",
+      "name": "Execute a SQL query in Postgres",
+      "credentials": {
+        "postgres": {
+          "id": "ke3lVNUMjT0u95do",
+          "name": "Postgres account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query in Postgres": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "059f9f3d-e30e-48ff-b0e7-a3f5f6d3130a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fa5ef00e743343c694c8b6f0ad6ece699015382e2b800c0c2d3bdb693b37a07b"
+  },
+  "id": "5XW8XaBoW0EWrZoY",
+  "tags": []
+}
